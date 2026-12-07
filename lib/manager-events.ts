@@ -248,7 +248,8 @@ export async function saveEvent(e: EditableEvent): Promise<SaveResult> {
   const EV = `(SELECT id FROM events WHERE slug = $1)`
   const fields = [
     e.slug, e.title, e.theme || null, e.date, e.intro || null, e.heroImage || null,
-    e.menuImage || null, e.priceCents, e.depositCents, e.capacity, e.cutoffAt, e.status,
+    e.menuImage || null, e.priceCents, e.depositCents, e.capacity, e.cutoffAt,
+    e.id || e.status !== 'cancelled' ? e.status : 'draft',
     e.titleFr || null, e.themeFr || null, e.introFr || null,
     e.menuImageFr || null, e.secondImage || null,
   ]
@@ -258,7 +259,9 @@ export async function saveEvent(e: EditableEvent): Promise<SaveResult> {
       ? {
           text: `UPDATE events SET slug = $1, title = $2, theme = $3, event_date = $4, intro = $5,
                    hero_image = $6, menu_image = $7, price_cents = $8, deposit_cents = $9,
-                   capacity = $10, cutoff_at = ${cutoff}, status = $12,
+                   capacity = $10, cutoff_at = ${cutoff},
+                   -- Saving never cancels an evening, nor un-cancels one (issue #46).
+                   status = CASE WHEN status = 'cancelled' OR $12 = 'cancelled' THEN status ELSE $12 END,
                    title_fr = $13, theme_fr = $14, intro_fr = $15,
                    menu_image_fr = $16, second_image = $17, updated_at = now()
                  WHERE id = $18`,
@@ -373,6 +376,10 @@ export async function saveEvent(e: EditableEvent): Promise<SaveResult> {
 export async function setStatus(id: string, status: ManagerStatus): Promise<SaveResult> {
   const found = await getManagerEvent(id)
   if (!found) return { ok: false, error: 'This evening no longer exists.' }
+  // Cancelling goes through "Cancel this evening" (it cancels the orders and emails everyone),
+  // and a cancelled evening stays cancelled (issue #46).
+  if (status === 'cancelled') return { ok: false, error: 'Use “Cancel this evening” to cancel it.' }
+  if (found.event.status === 'cancelled') return { ok: false, error: 'This evening has been cancelled.' }
   const { courses, collectionPoints } = found.event
   if (status !== 'draft' && (!courses.length || !collectionPoints.length))
     return { ok: false, error: 'Add at least one course and one collection point first.' }

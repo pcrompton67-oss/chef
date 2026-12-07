@@ -93,7 +93,7 @@ export function parseOrderInput(body: Record<string, unknown>): OrderInput {
 export async function placeOrder(input: OrderInput): Promise<OrderResult> {
   const event = await getEvent(input.slug, input.locale)
   if (!event) return { ok: false, error: 'not_found' }
-  if (event.availability === 'closed' || event.availability === 'past') {
+  if (event.availability === 'closed' || event.availability === 'past' || event.availability === 'cancelled') {
     return { ok: false, error: 'closed' }
   }
 

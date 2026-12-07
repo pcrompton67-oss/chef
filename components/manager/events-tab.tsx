@@ -25,6 +25,7 @@ import type { MenuCardDraft } from '@/lib/menu-card'
 import { MenuCardStart, type CardPhotos } from '@/components/manager/menu-card-start'
 import { ImagePicker, PrintedMenuPicker } from '@/components/manager/image-picker'
 import { LiveEvenings } from '@/components/manager/live-evenings'
+import { CancelEvening } from '@/components/manager/cancel-evening'
 import type { EveningSummary } from '@/lib/evening-summary'
 import { cn } from '@/lib/utils'
 
@@ -36,6 +37,7 @@ const STATUS_LABEL: Record<ManagerStatus, string> = {
   sold_out: 'Sold out',
   closed: 'Orders closed',
   done: 'Done',
+  cancelled: 'Cancelled',
 }
 
 // The buttons offered to move an evening from one status to another.
@@ -424,11 +426,11 @@ function EventEditor({
           <p className="text-sm text-charcoal">
             Now: <strong className="font-normal text-gold-deep">{STATUS_LABEL[form.status]}</strong>
           </p>
-          {dirty ? (
+          {dirty && form.status !== 'cancelled' ? (
             <p className="text-sm text-stone">Save your changes first to change the status.</p>
           ) : null}
           <ul className="space-y-3">
-            {STATUS_ACTIONS.filter((a) => a.to !== form.status).map((a) => (
+            {STATUS_ACTIONS.filter((a) => a.to !== form.status && form.status !== 'cancelled').map((a) => (
               <li key={a.to} className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <button
                   type="button"
@@ -442,6 +444,17 @@ function EventEditor({
               </li>
             ))}
           </ul>
+          {/* Calling off a live evening (issue #46) */}
+          <CancelEvening
+            id={id!}
+            title={form.title}
+            date={form.date}
+            disabled={busy || dirty}
+            onChanged={() => {
+              remote.mutate()
+              setMessage({ kind: 'ok', text: 'The evening has been cancelled. See below who was emailed.' })
+            }}
+          />
         </Panel>
       ) : null}
 

@@ -19,13 +19,14 @@ import { attentionLines, ordersAndDiners, type EveningSummary } from '@/lib/even
 /** Emails about one order. */
 export type OrderEmailKind = 'received' | 'confirmed' | 'reminder' | 'owner'
 /** All emails: order emails, the order-changed email (issue #40), the sign-up confirmation, Eleanor's weekly list (issue #10) and her Monday summary of live evenings (issue #44). */
-export type EmailKind = OrderEmailKind | 'changed' | 'signup' | 'weekly' | 'summary'
+export type EmailKind = OrderEmailKind | 'changed' | 'cancelled' | 'signup' | 'weekly' | 'summary'
 
 export const EMAIL_KINDS: { id: EmailKind; label: string; when: string }[] = [
   { id: 'received', label: 'Request received', when: 'Sent to the customer as soon as they order.' },
   { id: 'confirmed', label: 'Booking confirmed', when: 'Sent when you press “Deposit received”. The only email (with the reminder) that gives the address.' },
   { id: 'reminder', label: 'Reminder', when: 'Sent at 18:00 the day before, to confirmed orders only.' },
   { id: 'changed', label: 'Order changed', when: 'Sent when you change an order with “Email the customer about this change” ticked. Lists only what changed, never the address.' },
+  { id: 'cancelled', label: 'Evening cancelled', when: 'Sent when you use “Cancel this evening” (Events), to everyone who had booked. You write the message each time; this preview shows the starting text.' },
   { id: 'owner', label: 'Your copy', when: 'Sent to you for every new website order. Always in English.' },
   { id: 'signup', label: 'Confirm subscription', when: 'Sent when someone uses a sign-up box. They join the mailing list only once they click the button.' },
   { id: 'weekly', label: 'Weekly mailing list', when: 'Sent to you every Monday at 8:00, with the full list attached as a spreadsheet. Always in English.' },
@@ -331,6 +332,10 @@ export function renderPreview(kind: EmailKind, locale: Locale, bank: BankDetails
   if (kind === 'signup') return renderSignupConfirm(locale, '0'.repeat(32), w)
   if (kind === 'weekly') return renderWeeklyList(sampleWeeklyList())
   if (kind === 'summary') return renderWeeklySummary(sampleWeeklySummary())
+  if (kind === 'cancelled') {
+    const o = sampleOrder(locale)
+    return renderCancellation(o, { en: content.en.email.cancelled.message, fr: content.fr.email.cancelled.message }, o.depositCents, w)
+  }
   if (kind === 'changed') {
     const before = sampleOrder(locale)
     const after = sampleOrder(locale)
@@ -426,6 +431,52 @@ export function renderOrderChanged(
   b.signOff(signOffLine(w, loc), signatureName(w, loc))
   const unsubscribe = after.unsubscribeToken
     ? { label: c.unsubscribe, url: SITE_URL + unsubscribePath(after.unsubscribeToken, loc) }
+    : undefined
+  return { subject, ...b.finish(c.footer, subject, unsubscribe) }
+}
+
+/** Eleanor's message for a cancelled evening, in both languages (issue #46). */
+export type CancelMessage = { en: string; fr: string }
+
+/**
+ * "Your evening has been cancelled" (issue #46): Eleanor's own message (her
+ * French where she wrote one, else her English), then the booking and any
+ * money to be refunded. Never the address.
+ */
+export function renderCancellation(
+  o: EmailOrder,
+  message: CancelMessage,
+  refundCents: number,
+  w?: EmailWording,
+): RenderedEmail {
+  const loc = o.language
+  const c = content[loc].email
+  const cc = c.cancelled
+  const date = formatDate(o.event.date, loc)
+  const text = (loc === 'fr' && message.fr.trim()) || message.en.trim() || cc.message
+  const useLoc = loc === 'fr' && !message.fr.trim() && message.en.trim() ? 'en' : loc
+  const vars = {
+    name: o.name,
+    evening: o.event.title,
+    date: useLoc === 'fr' ? date.charAt(0).toLowerCase() + date.slice(1) : date,
+  }
+  const subject = cc.subject(o.event.title)
+  const b = new Builder()
+  b.title(cc.title)
+  b.para(c.greeting(o.name))
+  for (const p of paragraphs(fillPlaceholders(text, vars))) b.para(p)
+  b.heading(cc.detailsTitle)
+  const rows: [string, string][] = [
+    [c.evening, `${date} · ${o.event.title}`],
+    [c.diners, String(o.diners)],
+    [c.orderNo, o.id],
+  ]
+  if (refundCents > 0) rows.push([cc.refund, formatMoney(refundCents, loc)])
+  b.table(rows)
+  b.para(c.replyNote, true)
+  b.signOff(signOffLine(w, loc), signatureName(w, loc))
+  const unsubscribe = o.unsubscribeToken
+    ? { label: c.unsubscribe, url: SITE_URL + unsubscribePath(o.unsubscribeToken, loc) }
     : undefined
   return { subject, ...b.finish(c.footer, subject, unsubscribe) }
 }

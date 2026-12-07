@@ -3,7 +3,8 @@
  * lib/manager-events.ts (on the server). No database code here.
  */
 
-export const STATUSES = ['draft', 'open', 'sold_out', 'closed', 'done'] as const
+// 'cancelled' (issue #46) is only ever set by "Cancel this evening" (lib/event-cancel.ts), never by a status button.
+export const STATUSES = ['draft', 'open', 'sold_out', 'closed', 'done', 'cancelled'] as const
 export type ManagerStatus = (typeof STATUSES)[number]
 
 /** Eleanor's own uploaded photos (Vercel Blob, issue #20; server side in lib/photos.ts). */

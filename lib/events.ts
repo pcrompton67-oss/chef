@@ -12,13 +12,14 @@ import type { Locale } from '@/lib/i18n'
  * entered one, and the English otherwise.
  */
 
-export type EventStatus = 'open' | 'sold_out' | 'closed' | 'done'
+export type EventStatus = 'open' | 'sold_out' | 'closed' | 'done' | 'cancelled'
 
 /** At or below this many places left, pages say "Only X places left". */
 export const LOW_PLACES = 8
 
 /** What a visitor sees: can they still order, and how many places are left. */
-export type Availability = 'open' | 'sold_out' | 'closed' | 'past'
+// 'cancelled' (issue #46): its page says so; it's left out of the lists of evenings.
+export type Availability = 'open' | 'sold_out' | 'closed' | 'past' | 'cancelled'
 
 export type EventSummary = {
   slug: string
@@ -92,6 +93,7 @@ const EVENT_COLUMNS = `
   ), 0), 0)::int AS places_left`
 
 function availability(r: EventRow): Availability {
+  if (r.status === 'cancelled') return 'cancelled'
   if (r.status === 'done' || r.is_past) return 'past'
   if (r.status === 'sold_out' || r.places_left <= 0) return 'sold_out'
   if (r.status === 'closed' || r.cutoff_passed) return 'closed'
@@ -131,7 +133,7 @@ export async function listEvents(locale: Locale = 'en'): Promise<{ upcoming: Eve
       WHERE e.kind = 'dine_at_home' AND e.status <> 'draft'
       ORDER BY e.event_date`,
   )
-  const all = rows.map((r) => toSummary(r, locale))
+  const all = rows.map((r) => toSummary(r, locale)).filter((e) => e.availability !== 'cancelled')
   return {
     upcoming: all.filter((e) => e.availability !== 'past'),
     past: all.filter((e) => e.availability === 'past').reverse(),

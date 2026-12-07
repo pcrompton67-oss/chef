@@ -113,6 +113,7 @@ const en = {
     soldOut: 'Sold out',
     closed: 'Orders closed',
     past: 'This evening has passed',
+    cancelled: 'Cancelled',
     collectionTitle: 'Collection',
     collectionNote:
       'Choose the time and place that suits you best when you order. The exact address is sent with your confirmation.',
@@ -121,6 +122,8 @@ const en = {
       'This evening is fully booked. Thank you so much — the next menu will be announced soon.',
     closedNote: 'Orders for this evening have now closed. The next menu will be announced soon.',
     pastNote: 'This evening has passed. Do have a look at the menus to come.',
+    cancelledNote:
+      'I’m very sorry: this evening has had to be cancelled. Everyone who booked has been contacted. Leave your email below and I’ll let you know about the next one.',
     testNotice: 'Test evening · for trying out the site only',
     placesLeftLow: (n: number) => (n === 1 ? 'Only one place left' : `Only ${n} places left`),
     placesAvailable: 'Places available',
@@ -318,6 +321,18 @@ const en = {
       transferReference: 'Transfer reference',
       refund: 'Refund on its way',
       refundNote: 'I will refund the difference to you shortly.',
+    },
+    // "Cancel this evening" (issue #46): Eleanor writes the message herself in the console;
+    // `message` is what her box starts with. The rest (title, order facts) is fixed.
+    cancelled: {
+      subject: (title: string) => `Cancelled · ${title}`,
+      title: 'Your evening has been cancelled',
+      detailsTitle: 'Your booking',
+      refund: 'To be refunded to you',
+      message:
+        'I’m very sorry to let you know that I have had to cancel {evening} on {date}.\n\n' +
+        'If you have paid a deposit, I will refund it to you in full over the next few days.\n\n' +
+        'I’m so sorry for the disappointment, and I very much hope to cook for you at another evening soon.',
     },
   },
   confirmSignup: {
@@ -695,6 +710,7 @@ const fr: Content = {
     soldOut: 'Complet',
     closed: 'Commandes closes',
     past: 'Cette soirée est passée',
+    cancelled: 'Annulée',
     collectionTitle: 'Récupération',
     collectionNote:
       'Choisissez l’heure et le lieu qui vous conviennent lors de votre commande. L’adresse exacte vous est envoyée avec votre confirmation.',
@@ -704,6 +720,8 @@ const fr: Content = {
     closedNote:
       'Les commandes pour cette soirée sont closes. Le prochain menu sera annoncé très bientôt.',
     pastNote: 'Cette soirée est passée. Découvrez les prochains menus.',
+    cancelledNote:
+      'Je suis vraiment désolée : cette soirée a dû être annulée. Toutes les personnes ayant réservé ont été prévenues. Laissez votre e-mail ci-dessous et je vous préviendrai de la prochaine.',
     testNotice: 'Soirée test · uniquement pour essayer le site',
     placesLeftLow: (n: number) =>
       n === 1 ? 'Plus qu’une place' : `Plus que ${n} places`,
@@ -895,6 +913,16 @@ const fr: Content = {
       transferReference: 'Référence du virement',
       refund: 'Remboursement à venir',
       refundNote: 'Je vous rembourse la différence très prochainement.',
+    },
+    cancelled: {
+      subject: (title: string) => `Annulée · ${title}`,
+      title: 'Votre soirée est annulée',
+      detailsTitle: 'Votre réservation',
+      refund: 'À vous rembourser',
+      message:
+        'J’ai le regret de vous annoncer que j’ai dû annuler la soirée {evening} du {date}.\n\n' +
+        'Si vous avez versé un acompte, je vous le rembourserai intégralement dans les prochains jours.\n\n' +
+        'Je suis sincèrement désolée pour ce contretemps et j’espère avoir le plaisir de cuisiner pour vous très bientôt.',
     },
   },
   confirmSignup: {

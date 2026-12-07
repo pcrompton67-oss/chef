@@ -60,7 +60,9 @@ export function EventPage({
         ? c.closedNote
         : e.availability === 'past'
           ? c.pastNote
-          : null
+          : e.availability === 'cancelled'
+            ? c.cancelledNote
+            : null
 
   return (
     <div lang={locale} className="flex min-h-dvh flex-col">
@@ -193,7 +195,7 @@ export function EventPage({
               <p className="mx-auto max-w-md text-center font-display text-xl italic leading-relaxed text-stone">
                 {closedNote}
               </p>
-              {e.availability === 'sold_out' ? <NotifyForm locale={locale} eventSlug={e.slug} /> : null}
+              {e.availability === 'sold_out' || e.availability === 'cancelled' ? <NotifyForm locale={locale} eventSlug={e.slug} /> : null}
             </FadeIn>
           ) : (
             <OrderForm

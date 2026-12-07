@@ -64,6 +64,22 @@ export async function listOrders(eventId: string): Promise<ConsoleOrder[] | null
   )
 }
 
+/**
+ * Cancelling an order: anything already paid becomes a refund to make (plus any
+ * refund still to send from an earlier change of diners, issue #21). Also used
+ * when a whole evening is cancelled (issue #46, lib/event-cancel.ts).
+ */
+export const CANCEL_SET = `status = 'cancelled',
+  refund_cents = CASE WHEN deposit_paid_at IS NOT NULL THEN deposit_cents ELSE 0 END
+               + CASE WHEN balance_paid_at IS NOT NULL THEN balance_cents ELSE 0 END
+               + CASE WHEN refund_status = 'requested' THEN refund_cents ELSE 0 END,
+  refund_status = CASE WHEN (deposit_paid_at IS NOT NULL AND deposit_cents > 0)
+                         OR (balance_paid_at IS NOT NULL AND balance_cents > 0)
+                         OR (refund_status = 'requested' AND refund_cents > 0)
+                       THEN 'requested'
+                       WHEN refund_status = 'refunded' THEN 'refunded' ELSE 'none' END,
+  updated_at = now()`
+
 export type ActionResult = { ok: true } | { ok: false; error: string }
 
 /** The buttons on an order: deposit received, collected, cancel, refund sent. */
@@ -95,17 +111,7 @@ export async function applyOrderAction(id: string, a: OrderAction): Promise<Acti
       break
     case 'cancel':
       // Anything already paid becomes a refund to make.
-      sql = `UPDATE orders SET status = 'cancelled',
-               -- (plus any refund still to send from an earlier change of diners, issue #21)
-               refund_cents = CASE WHEN deposit_paid_at IS NOT NULL THEN deposit_cents ELSE 0 END
-                            + CASE WHEN balance_paid_at IS NOT NULL THEN balance_cents ELSE 0 END
-                            + CASE WHEN refund_status = 'requested' THEN refund_cents ELSE 0 END,
-               refund_status = CASE WHEN (deposit_paid_at IS NOT NULL AND deposit_cents > 0)
-                                      OR (balance_paid_at IS NOT NULL AND balance_cents > 0)
-                                      OR (refund_status = 'requested' AND refund_cents > 0)
-                                    THEN 'requested'
-                                    WHEN refund_status = 'refunded' THEN 'refunded' ELSE 'none' END,
-               updated_at = now()
+      sql = `UPDATE orders SET ${CANCEL_SET}
              WHERE id = $1 AND status IN ('held', 'awaiting_transfer', 'confirmed') RETURNING id`
       break
     case 'refund_sent':
@@ -184,6 +190,7 @@ export async function addManualOrder(raw: unknown): Promise<ManualResult> {
   const found = await getManagerEvent(input.eventId)
   if (!found) return { ok: false, error: 'This evening no longer exists.' }
   const { event } = found
+  if (event.status === 'cancelled') return { ok: false, error: 'This evening has been cancelled.' }
 
   if (!event.collectionPoints.some((p) => p.id === input.collectionPointId))
     return { ok: false, error: 'Please choose the collection point.' }
@@ -323,6 +330,7 @@ export async function changeOrder(id: string, raw: unknown): Promise<ManualResul
   const found = await getManagerEvent(cur.eventId)
   if (!found) return { ok: false, error: 'This evening no longer exists.' }
   const { event } = found
+  if (event.status === 'cancelled') return { ok: false, error: 'This evening has been cancelled.' }
 
   if (!event.collectionPoints.some((p) => p.id === input.collectionPointId))
     return { ok: false, error: 'Please choose the collection point.' }

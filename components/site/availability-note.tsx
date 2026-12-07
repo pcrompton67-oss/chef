@@ -3,7 +3,7 @@ import type { Locale } from '@/lib/i18n'
 import { LOW_PLACES, type EventSummary } from '@/lib/events'
 import { cn } from '@/lib/utils'
 
-/** "Places available", "Only 3 places left" (8 or fewer), "Sold out", "Orders closed" or "This evening has passed". */
+/** "Places available", "Only 3 places left" (8 or fewer), "Sold out", "Orders closed", "Cancelled" or "This evening has passed". */
 export function AvailabilityNote({
   event,
   locale,
@@ -24,7 +24,9 @@ export function AvailabilityNote({
         ? c.soldOut
         : event.availability === 'closed'
           ? c.closed
-          : c.past
+          : event.availability === 'cancelled'
+            ? c.cancelled
+            : c.past
   return (
     <p
       className={cn(

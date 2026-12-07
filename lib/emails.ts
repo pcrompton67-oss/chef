@@ -1,12 +1,15 @@
 import { query } from '@/lib/db'
 import {
+  renderCancellation,
   renderEmail,
   renderOrderChanged,
   renderPreview,
   renderSignupConfirm,
   renderWeeklyList,
   renderWeeklySummary,
+  sampleOrder,
   type BankDetails,
+  type CancelMessage,
   type EmailKind,
   type EmailOrder,
   type OrderEmailKind,
@@ -311,6 +314,67 @@ export function emailBookingConfirmed(orderId: string) {
     const o = await loadOrder(orderId)
     if (!o || !o.email || o.status !== 'confirmed') return
     await send('confirmed', o.email, o, await getEmailSettings())
+  })
+}
+
+/**
+ * "Cancel this evening" (issue #46): Eleanor's message to one customer of the
+ * cancelled evening, in their language. `attempt` makes a second try a new
+ * email for Resend (the first one didn't go). Returns what happened, or
+ * 'no email' when the order has none.
+ */
+export async function emailCancellation(
+  orderId: string,
+  message: CancelMessage,
+  attempt = 0,
+): Promise<'sent' | 'failed' | 'skipped' | 'no email'> {
+  try {
+    const o = await loadOrder(orderId)
+    if (!o) return 'failed'
+    if (!o.email) return 'no email'
+    return await deliver({
+      kind: 'cancelled',
+      to: o.email,
+      email: renderCancellation(o, message, o.refundDueCents, await wordingOrDefault()),
+      orderId: o.id,
+      eventId: o.eventId,
+      idempotencyKey: `cancelled-${o.id}${attempt ? `-${attempt}` : ''}`,
+    })
+  } catch (err) {
+    console.error('Emails (cancelled) failed', err)
+    return 'failed'
+  }
+}
+
+/**
+ * "Send me a test" before cancelling (issue #46): the message as it would
+ * reach one of the evening's customers (made up if it has none), to Eleanor.
+ */
+export async function sendCancellationTest(
+  eventId: string,
+  sampleOrderId: string | null,
+  locale: Locale,
+  message: CancelMessage,
+): Promise<'sent' | 'failed' | 'skipped'> {
+  let o: OrderForEmail | null = sampleOrderId ? await loadOrder(sampleOrderId, false, locale) : null
+  let refund = o && o.depositPaid ? o.depositCents : 0
+  if (!o) {
+    const [ev] = await query<{ title: string; titleFr: string | null; date: string }>(
+      `SELECT title, title_fr AS "titleFr", event_date::text AS date FROM events WHERE id = $1`,
+      [eventId],
+    )
+    const s = sampleOrder(locale)
+    const title = locale === 'fr' && ev?.titleFr?.trim() ? ev.titleFr : ev?.title ?? s.event.title
+    o = { ...s, event: { title, date: ev?.date ?? s.event.date }, eventId, status: 'cancelled', refundDueCents: 0 }
+    refund = s.depositCents
+  }
+  const email = renderCancellation({ ...o, language: locale }, message, refund, await wordingOrDefault())
+  return deliver({
+    kind: 'cancelled',
+    to: OWNER_EMAIL,
+    email: { ...email, subject: `[Test] ${email.subject}` },
+    eventId,
+    idempotencyKey: `test-cancelled-${eventId}-${locale}-${Date.now()}`,
   })
 }
 
